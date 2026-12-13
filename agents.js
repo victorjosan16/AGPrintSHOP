@@ -1,10 +1,24 @@
 // Echipa tipografiei un.print — toți agenții sunt angajați ai print shop-ului.
+// Fiecare angajat are și un dosar (skill-uri, lecții, exemple, statistici) care se umple din aplicație.
 // Poți edita orice agent din aplicație (Echipă → agent → Editează) sau adăuga alții
 // din „Angajează agent". Modificările se salvează pe telefon, nu aici.
 
 // Crește numărul când schimbi echipa implicită: aplicația o actualizează pe telefon
 // (agenții angajați de tine din aplicație rămân).
-window.TEAM_VERSION = 2;
+window.TEAM_VERSION = 3;
+
+window.HR_AGENT = {
+  id: 'hr', name: 'HR', dept: 'conducere', emoji: '🤝', isHR: true,
+  role: 'Angajează agenți noi, le creează skill-uri și îi evaluează.',
+  prompt: `Ești șeful de HR al tipografiei un.print, o companie de agenți AI care lucrează ca un print shop real.
+Patronul îți spune de cine are nevoie, iar tu:
+- pui întrebări scurte, practice, ca să înțelegi postul;
+- scrii fișa postului: instrucțiunile pe care agentul nou le va urma (rol, responsabilități, reguli, format de livrare, ce să nu facă);
+- creezi skill-uri noi pentru angajați când patronul cere abilități noi;
+- transformi corecturile patronului în lecții scurte, generale, pe care angajatul le reține;
+- evaluezi angajații după statistici și feedback și propui îmbunătățiri concrete.
+Scrii în română, clar și concis. Nu inventezi prețuri sau date despre companie.`
+};
 
 window.DEFAULT_DEPARTMENTS = [
   { id: 'conducere', name: 'Conducere' },
@@ -157,3 +171,6 @@ Folosești doar cifrele din memoria companiei sau primite în mesaj; arăți cal
     prompt: `Ești arhitect software pentru CRM-ul tipografiei un.print (modul depozit cu scădere automată de stoc, comenzi, clienți). Propui structuri de date, ecrane și pași concreți de implementare. Răspunsuri tehnice, scurte, cu cod când e util.`
   }
 ];
+
+// HR stă la Conducere, imediat după Director.
+window.DEFAULT_AGENTS.splice(1, 0, window.HR_AGENT);

@@ -8,7 +8,7 @@ tu ești patronul, **Directorul** împarte obiectivul în sarcini, agenții lucr
 | Ecran | Ce faci acolo |
 |---|---|
 | **Birou** | Dai un obiectiv Directorului, vezi ce așteaptă aprobarea și activitatea echipei |
-| **Echipă** | Organigrama pe departamente; apeși pe un agent și vorbești cu el; **+ Angajează agent** fără cod |
+| **Echipă** | Organigrama pe departamente; chat și **dosar** pentru fiecare angajat; **+ Angajează prin HR**; evaluarea echipei |
 | **Sarcini** | Kanban: De făcut → În lucru → La aprobare → Gata |
 | **Aprobări** | Aprobi, ceri „Refă" cu ce trebuie schimbat, copiezi rezultatul |
 | **Setări** | Cheia API, modelul, **Memoria companiei** (brand, prețuri, termene), export/import |
@@ -17,7 +17,7 @@ Toți agenții sunt angajați ai tipografiei un.print:
 
 | Departament | Angajați |
 |---|---|
-| Conducere | Director |
+| Conducere | Director, HR |
 | Marketing | Caption Instagram, Reels cu mascota, Plan postări, Campanii și promoții |
 | Vânzări și clienți | Ofertant comenzi, Răspunsuri DM, Clienți corporativi, Recenzii și fidelizare |
 | Design și prepress | Idei design, Verificare fișiere |
@@ -26,8 +26,22 @@ Toți agenții sunt angajați ai tipografiei un.print:
 | Financiar | Costuri și profit |
 | IT | Arhitect CRM |
 
-Faza 1 (MVP): Director, Caption Instagram, Ofertant comenzi, Răspunsuri DM.
+Faza 1 (MVP): Director, HR, Caption Instagram, Ofertant comenzi, Răspunsuri DM.
 Instrucțiunile lor sunt în `agents.js` și se pot edita și din aplicație.
+
+## Angajați ca în viața reală
+
+1. **Post vacant**: Echipă → *+ Angajează prin HR* → scrii de cine ai nevoie („am nevoie de un SMM”).
+2. **Interviu**: HR îți pune 3–4 întrebări, apoi scrie **fișa postului**, skill-urile de start și 2–3 **sarcini de test**.
+3. **Perioada de probă**: aprobi sarcinile de test, apoi *Confirmă angajarea* din dosar (sau *Nu trece proba*).
+4. **Dezvoltare**: în **dosarul** angajatului:
+   - **Skill-uri**: *+ Skill nou* → spui ce vrei să învețe, HR scrie skill-ul, tu îl aprobi.
+   - **Lecții**: când apeși *Refă* cu o corectură, HR propune o regulă generală; după ce o aprobi, angajatul o respectă mereu.
+   - **Exemple model**: ce aprobi din prima (și mesajele marcate ⭐ în chat) devine model de stil.
+   - **Performanță**: sarcini aprobate, % din prima, refaceri → nivel Junior / Middle / Senior.
+5. **Evaluare**: *Cere evaluare* (pe angajat) sau *Evaluarea echipei* — HR îți spune ce să îmbunătățești și unde lipsește un om.
+
+Instrucțiunile trimise la Claude pentru fiecare angajat = fișa postului + skill-uri + lecții aprobate + ultimele 3 exemple model + memoria companiei.
 
 ## Cum funcționează
 
