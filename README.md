@@ -13,8 +13,20 @@ tu ești patronul, **Directorul** împarte obiectivul în sarcini, agenții lucr
 | **Aprobări** | Aprobi, ceri „Refă" cu ce trebuie schimbat, copiezi rezultatul |
 | **Setări** | Cheia API, modelul, **Memoria companiei** (brand, prețuri, termene), export/import |
 
-Echipa de start: Director, Caption un.print, Ofertant comenzi, Răspunsuri DM (faza 1),
-plus Mascota, Plan postări, Idei design, Stoc, Istorie animată, PIPO GOAL!, Arhitect CRM, MoneyKeep, Joc Unity.
+Toți agenții sunt angajați ai tipografiei un.print:
+
+| Departament | Angajați |
+|---|---|
+| Conducere | Director |
+| Marketing | Caption Instagram, Reels cu mascota, Plan postări, Campanii și promoții |
+| Vânzări și clienți | Ofertant comenzi, Răspunsuri DM, Clienți corporativi, Recenzii și fidelizare |
+| Design și prepress | Idei design, Verificare fișiere |
+| Producție și stoc | Producție și stoc |
+| Comenzi și livrare | Comenzi și livrare |
+| Financiar | Costuri și profit |
+| IT | Arhitect CRM |
+
+Faza 1 (MVP): Director, Caption Instagram, Ofertant comenzi, Răspunsuri DM.
 Instrucțiunile lor sunt în `agents.js` și se pot edita și din aplicație.
 
 ## Cum funcționează

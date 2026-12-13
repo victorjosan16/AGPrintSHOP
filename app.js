@@ -22,6 +22,7 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   function defaults() {
     return {
+      teamVersion: window.TEAM_VERSION,
       settings: { apiKey: '', model: MODELS[0].id, maxTokens: 2048 },
       company: window.DEFAULT_COMPANY,
       departments: clone(window.DEFAULT_DEPARTMENTS),
@@ -35,8 +36,23 @@
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return defaults();
-      return Object.assign(defaults(), JSON.parse(raw));
+      return migrate(Object.assign(defaults(), { teamVersion: 1 }, JSON.parse(raw)));
     } catch (e) { return defaults(); }
+  }
+  // Când echipa implicită se schimbă (TEAM_VERSION), o actualizăm păstrând
+  // agenții și departamentele angajate de patron din aplicație.
+  function migrate(st) {
+    if ((st.teamVersion || 1) >= window.TEAM_VERSION) return st;
+    const customAgents = st.agents.filter((a) => /^a[0-9a-z]{6,}$/.test(a.id));
+    const customDepts = st.departments.filter((d) => /^d[0-9a-z]{6,}$/.test(d.id));
+    st.departments = clone(window.DEFAULT_DEPARTMENTS).concat(customDepts);
+    st.agents = clone(window.DEFAULT_AGENTS).concat(customAgents.map((a) =>
+      st.departments.some((d) => d.id === a.dept) ? a : Object.assign(a, { dept: 'marketing' })));
+    Object.keys(st.chats).forEach((id) => { if (!st.agents.some((a) => a.id === id)) delete st.chats[id]; });
+    if (/completează-le tu în Setări/.test(st.company)) st.company = window.DEFAULT_COMPANY;
+    st.teamVersion = window.TEAM_VERSION;
+    st.activity.unshift({ text: 'Echipa a fost actualizată: toți agenții lucrează acum la tipografia un.print', ts: Date.now() });
+    return st;
   }
   let S = load();
   function save() {
@@ -519,7 +535,7 @@
           <button class="btn ghost danger" id="resetBtn">Resetează tot</button>
         </div>
       </section>
-      <p class="muted small center">un.print · Compania de agenți · v1.0</p>`;
+      <p class="muted small center">un.print · Compania de agenți · v1.1</p>`;
     const apiForm = document.getElementById('apiForm');
     apiForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -559,7 +575,7 @@
         const data = JSON.parse(await file.text());
         if (!data.agents || !data.tasks) throw new Error('Fișierul nu e o copie validă.');
         const key = S.settings.apiKey;
-        S = Object.assign(defaults(), data);
+        S = migrate(Object.assign(defaults(), { teamVersion: 1 }, data));
         S.settings.apiKey = key;
         save(); toast('Copie importată'); go('birou');
       } catch (err) { toast(err.message); }

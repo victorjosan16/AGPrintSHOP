@@ -1,5 +1,5 @@
 // Service worker: aplicația se deschide și fără internet (agenții au nevoie de internet).
-const CACHE = 'unprint-agenti-v1';
+const CACHE = 'unprint-agenti-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'agents.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
