@@ -43,6 +43,7 @@
       tasks: [],
       chats: {},
       activity: [],
+      flows: [],
       teamReview: null
     };
   }
@@ -136,7 +137,9 @@
   }
   const pendingLessons = () => S.agents.reduce((n, a) => n + a.lessons.filter((l) => l.status === 'pending').length, 0);
   function updateBadge() {
-    const n = S.tasks.filter((t) => t.status === 'review').length + pendingLessons();
+    const n = S.tasks.filter((t) => t.status === 'review').length + pendingLessons() + S.flows.filter((f) => f.status === 'review').length;
+    const live = document.getElementById('liveDot');
+    if (live) live.hidden = !(running.size || runningFlows.size);
     const b = document.getElementById('approvalBadge');
     b.hidden = n === 0;
     b.textContent = n;
@@ -319,6 +322,7 @@
     else if (route.sub === 'task' && route.fromAgent) go('echipa', 'dosar', route.fromAgent);
     else if (route.sub === 'task') go(route.from || 'sarcini');
     else if (route.sub === 'skill') go('echipa', 'dosar', route.id);
+    else if (route.sub === 'flow' || route.sub === 'newflow') go('fluxuri');
     else go(route.tab);
   });
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
@@ -326,8 +330,8 @@
   function render(keepScroll) {
     const y = window.scrollY;
     $back.hidden = !route.sub;
-    const subs = { chat: vChat, dosar: vDosar, edit: vEdit, task: vTask, hire: vHire, skill: vSkill };
-    const tabs = { birou: vBirou, echipa: vEchipa, sarcini: vSarcini, aprobari: vAprobari, setari: vSetari };
+    const subs = { chat: vChat, dosar: vDosar, edit: vEdit, task: vTask, hire: vHire, skill: vSkill, flow: vFlow, newflow: vNewFlow };
+    const tabs = { birou: vBirou, fluxuri: vFluxuri, echipa: vEchipa, sarcini: vSarcini, aprobari: vAprobari, setari: vSetari };
     if (route.sub) subs[route.sub](route.id); else tabs[route.tab]();
     if (keepScroll) window.scrollTo(0, y);
   }
@@ -339,10 +343,12 @@
     const review = S.tasks.filter((t) => t.status === 'review').slice(0, 3);
     $view.innerHTML = `
       ${!S.settings.apiKey ? `<div class="card warn">Pentru ca agenții să lucreze, adaugă cheia API Anthropic în <a href="#" data-go="setari">Setări</a>.</div>` : ''}
+      ${hero('Bun venit la un.print', 'Echipa de agenți a tipografiei: dai obiectivul, ei își predau lucrul, tu aprobi.')}
+      ${S.flows.some((f) => f.status !== 'done') ? `<section><h3 class="sec">Fluxuri în derulare</h3>${S.flows.filter((f) => f.status !== 'done').slice(0, 3).map(flowCard).join('')}</section>` : ''}
       <section class="card goal">
         <h2>Ce vrei să facă echipa?</h2>
         <textarea id="goalInput" rows="3" placeholder="Ex.: Lansăm hanoracele personalizate săptămâna asta — caption, ofertă pentru 20 buc și răspuns tip pentru DM."></textarea>
-        <div class="row"><button class="btn primary" id="planBtn">Dă obiectivul Directorului</button></div>
+        <div class="row wrap"><button class="btn primary" id="planBtn">Sarcini separate</button><button class="btn" id="flowBtn">Flux între departamente</button></div>
         <label class="check"><input type="checkbox" id="autoRun" checked> Pornește sarcinile imediat</label>
       </section>
       <section class="stats">
@@ -355,6 +361,11 @@
         ${S.activity.length ? `<ul class="activity">${S.activity.slice(0, 10).map((a) => `<li><span>${esc(a.text)}</span><time>${fmtTime(a.ts)}</time></li>`).join('')}</ul>` : '<p class="muted">Încă nimic. Dă primul obiectiv Directorului.</p>'}
       </section>`;
     bindCommon();
+    $view.querySelectorAll('[data-flow]').forEach((el) => el.addEventListener('click', () => go('fluxuri', 'flow', el.dataset.flow)));
+    document.getElementById('flowBtn').addEventListener('click', () => {
+      flowDraft = { tpl: 'liber', title: '', brief: document.getElementById('goalInput').value.trim() };
+      go('fluxuri', 'newflow');
+    });
     const btn = document.getElementById('planBtn');
     btn.addEventListener('click', async () => {
       const goal = document.getElementById('goalInput').value.trim();
@@ -907,7 +918,9 @@
     $title.textContent = 'Aprobări';
     const list = S.tasks.filter((t) => t.status === 'review');
     const lessons = S.agents.flatMap((a) => a.lessons.filter((l) => l.status === 'pending').map((l) => ({ a, l })));
+    const flowsRev = S.flows.filter((f) => f.status === 'review');
     $view.innerHTML = `
+      ${flowsRev.length ? `<section><h3 class="sec">Fluxuri gata de aprobat</h3>${flowsRev.map(flowCard).join('')}</section>` : ''}
       ${lessons.length ? `<section class="card"><h3 class="sec">Lecții propuse de HR</h3>
         ${lessons.map(({ a, l }) => `<p class="small who">${esc(a.emoji)} ${esc(a.name)}</p>${lessonRow(l, true)}`).join('')}</section>` : ''}
       ${list.map((t) => {
@@ -923,8 +936,9 @@
           </div>
         </article>`;
       }).join('')}
-      ${!list.length && !lessons.length ? '<div class="empty"><b>Nimic de aprobat</b><p class="muted">Când un angajat termină o sarcină, rezultatul apare aici. Nimic nu iese fără OK-ul tău.</p></div>' : ''}`;
+      ${!list.length && !lessons.length && !flowsRev.length ? '<div class="empty"><b>Nimic de aprobat</b><p class="muted">Când un angajat termină o sarcină, rezultatul apare aici. Nimic nu iese fără OK-ul tău.</p></div>' : ''}`;
     const find = (id) => S.tasks.find((t) => t.id === id);
+    $view.querySelectorAll('[data-flow]').forEach((el) => el.addEventListener('click', () => go('fluxuri', 'flow', el.dataset.flow)));
     $view.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', () => approve(find(b.dataset.approve))));
     $view.querySelectorAll('[data-redo]').forEach((b) => b.addEventListener('click', () => redo(find(b.dataset.redo))));
     $view.querySelectorAll('[data-copyres]').forEach((b) => b.addEventListener('click', () => copy(find(b.dataset.copyres).result)));
@@ -963,7 +977,7 @@
           <button class="btn ghost danger" id="resetBtn">Resetează tot</button>
         </div>
       </section>
-      <p class="muted small center">un.print · Compania de agenți · v1.2</p>`;
+      <p class="muted small center">un.print · Compania de agenți · v1.3</p>`;
     const apiForm = document.getElementById('apiForm');
     apiForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1022,9 +1036,271 @@
     }));
   }
 
+  // ---------- Fluxuri: agenții își predau lucrul de la un departament la altul ----------
+  const FLOW_TEMPLATES = [
+    { id: 'comanda', label: 'Comandă nouă', title: 'Comandă nouă', hint: 'Ordinea obișnuită: Vânzări (ofertă/clarificare) → Design (machetă) → Verificare fișiere → Producție și stoc → Costuri și profit → Comenzi și livrare (mesaj final către client).', placeholder: 'Ex.: 20 hanorace albe, logo mare pe spate, client firmă, termen vineri.' },
+    { id: 'lansare', label: 'Lansare produs', title: 'Lansare produs nou', hint: 'Ordinea obișnuită: Idei design → Costuri și profit (preț) → Campanii și promoții → Caption Instagram → Reels cu mascota → Plan postări.', placeholder: 'Ex.: Lansăm căni cu nume pentru Crăciun.' },
+    { id: 'campanie', label: 'Campanie', title: 'Campanie', hint: 'Ordinea obișnuită: Campanii și promoții → Costuri și profit (verifică reducerea) → Idei design → Caption Instagram → Plan postări.', placeholder: 'Ex.: Reducere de Black Friday la tricouri.' },
+    { id: 'liber', label: 'Alt flux', title: '', hint: 'Alege tu departamentele potrivite, în ordinea logică a muncii.', placeholder: 'Descrie ce trebuie făcut de la cap la coadă.' }
+  ];
+  const STEP_STATUS = { waiting: 'Așteaptă', doing: 'În lucru', done: 'Gata', error: 'Eroare' };
+  const FLOW_STATUS = { ready: 'Pregătit', running: 'În derulare', review: 'La aprobare', done: 'Finalizat', error: 'Oprit' };
+  const runningFlows = new Set();
+  const flowById = (id) => S.flows.find((f) => f.id === id);
+  const flowProgress = (f) => Math.round(100 * f.steps.filter((s) => s.status === 'done').length / Math.max(1, f.steps.length));
+  const nameOf = (id) => (id === 'patron' ? 'Patron' : (agentById(id) || { name: '?' }).name);
+  const emojiOf = (id) => (id === 'patron' ? '👑' : (agentById(id) || { emoji: '•' }).emoji);
+
+  async function planFlow(tpl, title, brief) {
+    const director = S.agents.find((a) => a.isDirector) || S.agents[0];
+    const plan = await askJSON(director,
+      `Construiește un FLUX: un lanț de pași în care angajații își predau lucrul unul altuia, de la primul departament la ultimul. Fiecare pas folosește rezultatul pașilor dinainte.\n` +
+      `Tip de flux: ${tpl.label}. ${tpl.hint}\n\nEchipa disponibilă (id: nume — rol):\n${teamList()}\n\nCe vrea patronul:\n${title ? title + '\n' : ''}${brief}\n\n` +
+      'Alege 3–7 pași, în ordinea în care se face munca într-un print shop real. Un angajat poate apărea o singură dată. Fiecare pas are o instrucțiune concretă: ce primește de la colegi și ce livrează mai departe.',
+      '{"titlu":"titlu scurt al fluxului","pasi":[{"agent":"id_agent","titlu":"ce face (2–4 cuvinte)","instructiune":"ce livrează concret"}]}', 2500);
+    const steps = (plan.pasi || []).filter((p) => agentById(p.agent))
+      .filter((p, i, arr) => arr.findIndex((x) => x.agent === p.agent) === i)
+      .map((p) => ({ agentId: p.agent, title: p.titlu || 'Pas', instruction: p.instructiune || '', status: 'waiting', result: '', handoff: '', redos: 0 }));
+    if (steps.length < 2) throw new Error('Directorul nu a construit un lanț valid. Mai încearcă o dată.');
+    const flow = {
+      id: uid(), code: '#F-' + String(1000 + S.flows.length + 1), type: tpl.id,
+      title: title || plan.titlu || tpl.title || 'Flux', brief, steps, messages: [],
+      status: 'ready', created: Date.now(), updated: Date.now()
+    };
+    flow.messages.push({ from: 'patron', to: steps[0].agentId, text: brief, ts: Date.now() });
+    S.flows.unshift(flow);
+    log(`Directorul a construit fluxul „${flow.title}" cu ${steps.length} pași`);
+    save();
+    return flow;
+  }
+
+  function splitHandoff(text) {
+    const idx = text.lastIndexOf('PREDARE');
+    if (idx < 0) return { result: text.trim(), handoff: 'Am terminat partea mea, ți-am lăsat rezultatul mai sus.' };
+    return {
+      result: text.slice(0, idx).replace(/[\s*_#>-]+$/, '').trim(),
+      handoff: text.slice(idx + 7).replace(/^[\s:*_]+/, '').replace(/[*_]+$/, '').trim() || 'Gata partea mea.'
+    };
+  }
+
+  async function runFlow(flow, fromIndex, feedback) {
+    if (runningFlows.has(flow.id)) return;
+    runningFlows.add(flow.id);
+    const start = fromIndex || 0;
+    flow.steps.forEach((s, i) => { if (i >= start) { s.status = 'waiting'; } });
+    flow.status = 'running'; flow.error = ''; flow.updated = Date.now();
+    if (!flow.started) flow.started = Date.now();
+    save(); rerender();
+    try {
+      for (let i = start; i < flow.steps.length; i++) {
+        const step = flow.steps[i];
+        const agent = agentById(step.agentId);
+        if (!agent) throw new Error(`Angajatul de la pasul ${i + 1} nu mai există.`);
+        const next = flow.steps[i + 1];
+        const nextName = next ? nameOf(next.agentId) : 'patron';
+        const prev = flow.steps.slice(0, i).filter((s) => s.result);
+        const handoffIn = i > 0 ? flow.steps[i - 1].handoff : '';
+        step.status = 'doing'; flow.updated = Date.now(); save(); rerender();
+        const user =
+          `Lucrezi într-un flux de echipă al tipografiei un.print.\nFlux: ${flow.title} (${flow.code})\nCe vrea patronul:\n${flow.brief}\n\n` +
+          `Lanțul de lucru:\n${flow.steps.map((s, j) => `${j + 1}. ${nameOf(s.agentId)} — ${s.title}${j === i ? '  ← TU' : ''}`).join('\n')}\n\n` +
+          (prev.length ? 'Ce au livrat colegii înaintea ta:\n' + prev.map((s) => `### ${nameOf(s.agentId)} — ${s.title}\n${s.result.slice(0, 2000)}`).join('\n\n') : 'Ești primul din lanț.') +
+          (handoffIn ? `\n\nMesajul de predare de la ${nameOf(flow.steps[i - 1].agentId)}: „${handoffIn}"` : '') +
+          `\n\nPasul tău (${i + 1}): ${step.title}\n${step.instruction}` +
+          (feedback && i === start ? `\n\nPatronul a cerut la acest pas: ${feedback}` : '') +
+          '\n\nLivrează rezultatul pasului tău, complet și gata de folosit. Nu reface munca colegilor. Ce lipsește din memoria companiei marchezi clar, nu inventezi.' +
+          `\nPe ultimul rând scrie: PREDARE: un mesaj scurt (max. 2 propoziții) către ${nextName} despre ce i-ai lăsat și ce are de făcut.`;
+        const text = await callClaude(systemFor(agent), [{ role: 'user', content: user }]);
+        const { result, handoff } = splitHandoff(text);
+        step.result = result; step.handoff = handoff; step.status = 'done'; step.ts = Date.now();
+        flow.messages.push({ from: step.agentId, to: next ? next.agentId : 'patron', text: handoff, ts: Date.now() });
+        flow.updated = Date.now();
+        save(); rerender();
+      }
+      flow.status = 'review';
+      log(`Fluxul „${flow.title}" e gata și așteaptă aprobarea ta`);
+    } catch (e) {
+      const step = flow.steps.find((s) => s.status === 'doing');
+      if (step) step.status = 'error';
+      flow.status = 'error'; flow.error = e.message;
+      toast(e.message);
+    } finally {
+      runningFlows.delete(flow.id);
+      flow.updated = Date.now();
+      save(); rerender();
+    }
+  }
+
+  function approveFlow(flow) {
+    flow.status = 'done'; flow.updated = Date.now(); flow.finished = Date.now();
+    flow.steps.forEach((s) => {
+      const a = agentById(s.agentId);
+      if (!a) return;
+      a.stats.done++;
+      if (!s.redos) {
+        a.stats.firstTry++;
+        a.examples.unshift({ id: uid(), task: `${s.title} (flux: ${flow.title})`, result: s.result, ts: Date.now() });
+        a.examples = a.examples.slice(0, EXAMPLES_KEPT);
+      }
+    });
+    flow.messages.push({ from: 'patron', to: 'echipa', text: 'Aprobat. Mulțumesc, echipă!', ts: Date.now() });
+    log(`Fluxul „${flow.title}" a fost aprobat`);
+    save(); toast('Flux aprobat'); rerender();
+  }
+
+  function redoFlowStep(flow, i) {
+    const step = flow.steps[i];
+    const fb = (prompt(`Ce trebuie schimbat la pasul ${i + 1} (${nameOf(step.agentId)})? Pașii de după se refac și ei.`) || '').trim();
+    if (!fb) return;
+    step.redos = (step.redos || 0) + 1;
+    const a = agentById(step.agentId);
+    if (a) { a.stats.redos++; learnFromFeedback(a, { title: step.title }, fb); }
+    flow.messages.push({ from: 'patron', to: step.agentId, text: fb, ts: Date.now() });
+    save();
+    runFlow(flow, i, fb);
+  }
+
+  const flowEmojis = (f) => f.steps.map((s) => `<span class="dot s-${s.status}" title="${esc(nameOf(s.agentId))}">${esc(emojiOf(s.agentId))}</span>`).join('<i class="dash"></i>');
+  function flowCard(f) {
+    return `<article class="flow-card" data-flow="${f.id}">
+      <div class="task-top"><span class="who">${esc(f.title)} <i class="tag ghost">${esc(f.code)}</i></span><span class="pill f-${f.status}">${FLOW_STATUS[f.status]}</span></div>
+      <div class="chain-mini">${flowEmojis(f)}</div>
+      <div class="bar"><i style="width:${flowProgress(f)}%"></i></div>
+    </article>`;
+  }
+
+  function hero(title, sub) {
+    return `<section class="hero">
+      <img src="img/mascota.jpg" alt="Mascota un.print, pata de cerneală cu șapcă și cană">
+      <div><h2>${title}</h2><p>${sub}</p></div>
+    </section>`;
+  }
+
+  function vFluxuri() {
+    $title.textContent = 'Fluxuri';
+    const active = S.flows.filter((f) => f.status !== 'done');
+    const done = S.flows.filter((f) => f.status === 'done');
+    $view.innerHTML = `
+      ${hero('Orchestrare agenți', 'Colaborare · Predare sarcini · Execuție automată · Livrare completă')}
+      <button class="btn primary block" id="newFlow">+ Flux nou</button>
+      <h3 class="sec">Fluxuri active <span class="muted">${active.length}</span></h3>
+      ${active.map(flowCard).join('') || '<p class="muted small">Niciun flux activ. Pornește unul: de exemplu o comandă nouă de hanorace.</p>'}
+      ${done.length ? `<h3 class="sec">Finalizate <span class="muted">${done.length}</span></h3>${done.slice(0, 10).map(flowCard).join('')}` : ''}`;
+    document.getElementById('newFlow').addEventListener('click', () => go('fluxuri', 'newflow'));
+    $view.querySelectorAll('[data-flow]').forEach((el) => el.addEventListener('click', () => go('fluxuri', 'flow', el.dataset.flow)));
+  }
+
+  let flowDraft = null;
+  function vNewFlow() {
+    $title.textContent = 'Flux nou';
+    const d = flowDraft || (flowDraft = { tpl: 'comanda', title: '', brief: '' });
+    const tpl = FLOW_TEMPLATES.find((t) => t.id === d.tpl);
+    $view.innerHTML = `
+      <form class="card form" id="flowForm">
+        <h3 class="sec">Ce fel de flux?</h3>
+        <div class="chips">${FLOW_TEMPLATES.map((t) => `<button type="button" class="chip ${t.id === d.tpl ? 'on' : ''}" data-tpl="${t.id}">${t.label}</button>`).join('')}</div>
+        <p class="muted small">${esc(tpl.hint)}</p>
+        <label>Titlu (opțional)<input name="title" value="${esc(d.title)}" placeholder="${esc(tpl.title || 'Ex.: Merch pentru evenimentul X')}"></label>
+        <label>Detalii<textarea name="brief" rows="4" required placeholder="${esc(tpl.placeholder)}">${esc(d.brief)}</textarea></label>
+        <label class="check"><input type="checkbox" name="auto" checked> Pornește fluxul imediat după ce Directorul îl construiește</label>
+        <div class="row wrap"><button class="btn primary" type="submit">Directorul construiește lanțul</button></div>
+      </form>`;
+    const form = document.getElementById('flowForm');
+    form.addEventListener('input', () => { d.title = form.title.value; d.brief = form.brief.value; });
+    $view.querySelectorAll('[data-tpl]').forEach((b) => b.addEventListener('click', () => { d.tpl = b.dataset.tpl; render(); }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      d.title = form.title.value.trim(); d.brief = form.brief.value.trim();
+      if (!d.brief) { toast('Scrie detaliile'); return; }
+      const auto = form.auto.checked;
+      const done = busyButton(form.querySelector('[type=submit]'), 'Directorul construiește…');
+      try {
+        const flow = await planFlow(tpl, d.title, d.brief);
+        flowDraft = null;
+        go('fluxuri', 'flow', flow.id);
+        if (auto) runFlow(flow, 0);
+      } catch (err) { toast(err.message); done(); }
+    });
+  }
+
+  function vFlow(id) {
+    const f = flowById(id);
+    if (!f) { go('fluxuri'); return; }
+    $title.textContent = f.title;
+    const busy = runningFlows.has(f.id);
+    const pctDone = flowProgress(f);
+    const last = f.steps[f.steps.length - 1];
+    const phases = [
+      { label: 'Planificat', on: true },
+      { label: 'În lucru', on: f.steps.some((s) => s.status !== 'waiting') },
+      { label: 'La aprobare', on: f.status === 'review' || f.status === 'done' },
+      { label: 'Finalizat', on: f.status === 'done' }
+    ];
+    $view.innerHTML = `
+      <section class="flow-head card">
+        <div class="task-top"><span class="who">⇄ Flux ${esc(f.code)}</span><span class="pill f-${f.status}">${busy ? 'În derulare' : FLOW_STATUS[f.status]}</span></div>
+        <h2>${esc(f.title)}</h2>
+        <p class="small">${esc(f.brief)}</p>
+        <div class="phases">${phases.map((p, i) => `<span class="phase ${p.on ? 'on' : ''}"><i>${p.on ? '✓' : i + 1}</i>${p.label}</span>`).join('<b></b>')}</div>
+        <div class="bar big"><i style="width:${pctDone}%"></i></div>
+        <p class="muted small">Progres: ${pctDone}% · ${f.steps.filter((s) => s.status === 'done').length} din ${f.steps.length} departamente au predat${f.error ? ` · <span class="err">${esc(f.error)}</span>` : ''}</p>
+        <div class="row wrap">
+          ${f.status === 'ready' ? '<button class="btn primary" id="startFlow">Pornește fluxul</button>' : ''}
+          ${f.status === 'error' && !busy ? '<button class="btn primary" id="resumeFlow">Reia de unde s-a oprit</button>' : ''}
+          ${f.status === 'review' ? '<button class="btn primary" id="approveFlow">Aprobă fluxul</button>' : ''}
+          ${last && last.result ? '<button class="btn ghost" id="copyFinal">Copiază rezultatul final</button>' : ''}
+          ${!busy ? '<button class="btn ghost danger" id="delFlow">Șterge</button>' : ''}
+        </div>
+      </section>
+      <div class="flow-grid">
+        <section>
+          <h3 class="sec">Lanțul de lucru</h3>
+          <ol class="chain">
+            ${f.steps.map((s, i) => {
+              const a = agentById(s.agentId) || { name: '?', emoji: '•', dept: '' };
+              const nxt = f.steps[i + 1];
+              return `<li class="step s-${s.status}">
+                <div class="step-card">
+                  <span class="num">${i + 1}</span>
+                  <div class="step-main">
+                    <div class="task-top"><span class="who"><span class="semoji">${esc(a.emoji)}</span> ${esc(a.name)}</span><span class="pill st-${s.status}">${STEP_STATUS[s.status]}</span></div>
+                    <div class="task-title">${esc(s.title)}</div>
+                    <small class="muted">${esc(deptName(a.dept))}${s.redos ? ` · refăcut ${s.redos}×` : ''}</small>
+                    ${s.result ? `<details><summary>Vezi ce a livrat</summary><div class="out small">${md(s.result)}</div>
+                      <div class="row wrap"><button class="btn small ghost" data-copystep="${i}">Copiază</button>${!busy && f.status !== 'done' ? `<button class="btn small" data-redostep="${i}">Refă de aici</button>` : ''}</div></details>` : ''}
+                  </div>
+                </div>
+                ${nxt ? `<div class="handoff ${s.status === 'done' ? 'on' : ''}"><span>${s.handoff ? '➜ ' + esc(s.handoff.length > 90 ? s.handoff.slice(0, 88) + '…' : s.handoff) : '➜ predă către ' + esc(nameOf(nxt.agentId))}</span></div>` : ''}
+              </li>`;
+            }).join('')}
+          </ol>
+        </section>
+        <section class="convo">
+          <h3 class="sec">Conversații între agenți ${busy ? '<span class="live inline"><i></i>Live</span>' : ''}</h3>
+          ${f.messages.map((m) => `<div class="cmsg ${m.from === 'patron' ? 'boss' : ''}">
+            <div class="cmeta"><span>${esc(emojiOf(m.from))} ${esc(nameOf(m.from))} → ${m.to === 'echipa' ? 'Echipa' : esc(nameOf(m.to))}</span><time>${new Date(m.ts).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}</time></div>
+            <div class="cbubble">${esc(m.text)}</div>
+          </div>`).join('')}
+          ${busy ? '<div class="cmsg"><div class="cbubble typing">lucrează…</div></div>' : ''}
+        </section>
+      </div>`;
+    const on = (elId, fn) => { const el = document.getElementById(elId); if (el) el.addEventListener('click', fn); };
+    on('startFlow', () => runFlow(f, 0));
+    on('resumeFlow', () => runFlow(f, Math.max(0, f.steps.findIndex((s) => s.status !== 'done'))));
+    on('approveFlow', () => approveFlow(f));
+    on('copyFinal', () => copy(last.result));
+    on('delFlow', () => { if (confirm('Ștergi fluxul?')) { S.flows = S.flows.filter((x) => x.id !== f.id); save(); go('fluxuri'); } });
+    $view.querySelectorAll('[data-copystep]').forEach((b) => b.addEventListener('click', () => copy(f.steps[+b.dataset.copystep].result)));
+    $view.querySelectorAll('[data-redostep]').forEach((b) => b.addEventListener('click', () => redoFlowStep(f, +b.dataset.redostep)));
+  }
+
   // ---------- Pornire ----------
   // Sarcinile rămase „În lucru" după o închidere a aplicației revin la „De făcut".
   S.tasks.forEach((t) => { if (t.status === 'doing') t.status = 'todo'; });
+  (S.flows || (S.flows = [])).forEach((f) => {
+    if (f.status === 'running') { f.status = 'error'; f.error = 'Aplicația s-a închis în timpul fluxului.'; }
+    f.steps.forEach((s) => { if (s.status === 'doing') s.status = 'error'; });
+  });
   save();
   go('birou');
 

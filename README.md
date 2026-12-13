@@ -8,6 +8,7 @@ tu ești patronul, **Directorul** împarte obiectivul în sarcini, agenții lucr
 | Ecran | Ce faci acolo |
 |---|---|
 | **Birou** | Dai un obiectiv Directorului, vezi ce așteaptă aprobarea și activitatea echipei |
+| **Fluxuri** | Lanțuri între departamente: Directorul construiește lanțul, fiecare agent primește munca colegului, o continuă și i-o predă următorului; vezi pașii, progresul și conversațiile dintre agenți |
 | **Echipă** | Organigrama pe departamente; chat și **dosar** pentru fiecare angajat; **+ Angajează prin HR**; evaluarea echipei |
 | **Sarcini** | Kanban: De făcut → În lucru → La aprobare → Gata |
 | **Aprobări** | Aprobi, ceri „Refă" cu ce trebuie schimbat, copiezi rezultatul |
