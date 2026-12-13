@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1b23">
+  <meta name="description" content="Compania de agenți un.print — panou pentru agenții Claude">
+  <title>un.print · Agenți</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-btn" id="backBtn" aria-label="Înapoi" hidden>‹</button>
+    <h1 id="title">Birou</h1>
+    <span class="brand">un.print</span>
+  </header>
+
+  <main id="view" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="Meniu">
+    <button data-tab="birou" class="active"><span class="ic">◉</span>Birou</button>
+    <button data-tab="echipa"><span class="ic">◎</span>Echipă</button>
+    <button data-tab="sarcini"><span class="ic">▤</span>Sarcini</button>
+    <button data-tab="aprobari"><span class="ic">✓</span>Aprobări<i class="badge" id="approvalBadge" hidden></i></button>
+    <button data-tab="setari"><span class="ic">⚙</span>Setări</button>
+  </nav>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="agents.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
