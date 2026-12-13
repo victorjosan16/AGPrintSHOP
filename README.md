@@ -8,6 +8,8 @@ tu ești patronul, **Directorul** împarte obiectivul în sarcini, agenții lucr
 | Ecran | Ce faci acolo |
 |---|---|
 | **Birou** | Dai un obiectiv Directorului, vezi ce așteaptă aprobarea și activitatea echipei |
+| **Sediu** | Biroul virtual în pixel art: fiecare departament e o cameră, fiecare agent un personaj la birou, cu starea live („Se gândește…”, „Gata ✓”, „Liber”); la predare zboară un plic de la un birou la altul |
+| **Documente** | Biblioteca companiei (prețuri, ghid de brand, șabloane, reguli de producție) — alegi ce departamente citesc fiecare document; rezultatele aprobate se pot salva aici |
 | **Fluxuri** | Lanțuri între departamente: Directorul construiește lanțul, fiecare agent primește munca colegului, o continuă și i-o predă următorului; vezi pașii, progresul și conversațiile dintre agenți |
 | **Echipă** | Organigrama pe departamente; chat și **dosar** pentru fiecare angajat; **+ Angajează prin HR**; evaluarea echipei |
 | **Sarcini** | Kanban: De făcut → În lucru → La aprobare → Gata |
