@@ -44,6 +44,7 @@
       chats: {},
       activity: [],
       flows: [],
+      docs: clone(window.DEFAULT_DOCS || []).map((d) => Object.assign({ updated: Date.now() }, d)),
       teamReview: null
     };
   }
@@ -168,6 +169,8 @@
         ex.map((e) => '<exemplu>\nSarcina: ' + e.task + '\nRezultat:\n' + e.result.slice(0, 1500) + '\n</exemplu>').join('\n'));
     }
     parts.push('# Memoria companiei\n' + S.company);
+    const docs = docsBlock(agent);
+    if (docs) parts.push(docs);
     if (extra) parts.push(extra);
     return parts.join('\n\n');
   }
@@ -323,6 +326,7 @@
     else if (route.sub === 'task') go(route.from || 'sarcini');
     else if (route.sub === 'skill') go('echipa', 'dosar', route.id);
     else if (route.sub === 'flow' || route.sub === 'newflow') go('fluxuri');
+    else if (route.sub === 'doc') go('documente');
     else go(route.tab);
   });
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
@@ -330,8 +334,8 @@
   function render(keepScroll) {
     const y = window.scrollY;
     $back.hidden = !route.sub;
-    const subs = { chat: vChat, dosar: vDosar, edit: vEdit, task: vTask, hire: vHire, skill: vSkill, flow: vFlow, newflow: vNewFlow };
-    const tabs = { birou: vBirou, fluxuri: vFluxuri, echipa: vEchipa, sarcini: vSarcini, aprobari: vAprobari, setari: vSetari };
+    const subs = { chat: vChat, dosar: vDosar, edit: vEdit, task: vTask, hire: vHire, skill: vSkill, flow: vFlow, newflow: vNewFlow, doc: vDoc };
+    const tabs = { birou: vBirou, sediu: vSediu, documente: vDocs, fluxuri: vFluxuri, echipa: vEchipa, sarcini: vSarcini, aprobari: vAprobari, setari: vSetari };
     if (route.sub) subs[route.sub](route.id); else tabs[route.tab]();
     if (keepScroll) window.scrollTo(0, y);
   }
@@ -899,7 +903,7 @@
       <div class="row wrap actions">
         ${t.status === 'todo' && !busy ? '<button class="btn primary" id="run">Pornește</button>' : ''}
         ${t.status === 'review' ? '<button class="btn primary" id="approve">Aprobă</button><button class="btn" id="redo">Refă</button>' : ''}
-        ${t.result ? '<button class="btn ghost" id="copyRes">Copiază rezultatul</button>' : ''}
+        ${t.result ? '<button class="btn ghost" id="copyRes">Copiază rezultatul</button><button class="btn ghost" id="docRes">📁 În Documente</button>' : ''}
         <button class="btn ghost danger" id="del">Șterge</button>
       </div>
       ${t.history.length ? `<details class="card"><summary>Versiuni anterioare (${t.history.length})</summary>${t.history.map((h) => `<div class="hist"><p class="muted small">${fmtTime(h.ts)} · cerut: ${esc(h.feedback)}</p><div class="out">${md(h.result)}</div></div>`).join('')}</details>` : ''}`;
@@ -910,6 +914,7 @@
     on('approve', () => approve(t));
     on('redo', () => redo(t));
     on('copyRes', () => copy(t.result));
+    on('docRes', () => saveToDocs(t.title, t.result));
     on('del', () => { if (confirm('Ștergi sarcina?')) { S.tasks = S.tasks.filter((x) => x.id !== t.id); save(); go(route.from || 'sarcini'); } });
   }
 
@@ -969,6 +974,11 @@
         <button class="btn primary" type="submit">Salvează memoria</button>
       </form>
       <section class="card form">
+        <h3 class="sec">Documente</h3>
+        <p class="muted small">Prețuri, ghid de brand, șabloane și reguli, împărțite pe fișiere. Alegi ce departamente citesc fiecare document.</p>
+        <button class="btn" type="button" data-go="documente">📁 Deschide Documente (${S.docs.length})</button>
+      </section>
+      <section class="card form">
         <h3 class="sec">Date</h3>
         <p class="muted small">Exportul include agenții cu dosarele lor, sarcinile și conversațiile, fără cheia API.</p>
         <div class="row wrap">
@@ -977,7 +987,7 @@
           <button class="btn ghost danger" id="resetBtn">Resetează tot</button>
         </div>
       </section>
-      <p class="muted small center">un.print · Compania de agenți · v1.3</p>`;
+      <p class="muted small center">un.print · Compania de agenți · v1.4</p>`;
     const apiForm = document.getElementById('apiForm');
     apiForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -997,6 +1007,7 @@
       } catch (err) { toast(err.message); }
       done();
     });
+    bindCommon();
     const companyForm = document.getElementById('companyForm');
     companyForm.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1267,7 +1278,7 @@
                     <div class="task-title">${esc(s.title)}</div>
                     <small class="muted">${esc(deptName(a.dept))}${s.redos ? ` · refăcut ${s.redos}×` : ''}</small>
                     ${s.result ? `<details><summary>Vezi ce a livrat</summary><div class="out small">${md(s.result)}</div>
-                      <div class="row wrap"><button class="btn small ghost" data-copystep="${i}">Copiază</button>${!busy && f.status !== 'done' ? `<button class="btn small" data-redostep="${i}">Refă de aici</button>` : ''}</div></details>` : ''}
+                      <div class="row wrap"><button class="btn small ghost" data-copystep="${i}">Copiază</button><button class="btn small ghost" data-docstep="${i}">📁 În Documente</button>${!busy && f.status !== 'done' ? `<button class="btn small" data-redostep="${i}">Refă de aici</button>` : ''}</div></details>` : ''}
                   </div>
                 </div>
                 ${nxt ? `<div class="handoff ${s.status === 'done' ? 'on' : ''}"><span>${s.handoff ? '➜ ' + esc(s.handoff.length > 90 ? s.handoff.slice(0, 88) + '…' : s.handoff) : '➜ predă către ' + esc(nameOf(nxt.agentId))}</span></div>` : ''}
@@ -1291,8 +1302,210 @@
     on('copyFinal', () => copy(last.result));
     on('delFlow', () => { if (confirm('Ștergi fluxul?')) { S.flows = S.flows.filter((x) => x.id !== f.id); save(); go('fluxuri'); } });
     $view.querySelectorAll('[data-copystep]').forEach((b) => b.addEventListener('click', () => copy(f.steps[+b.dataset.copystep].result)));
+    $view.querySelectorAll('[data-docstep]').forEach((b) => b.addEventListener('click', () => { const s = f.steps[+b.dataset.docstep]; saveToDocs(`${s.title} — ${f.title}`, s.result); }));
     $view.querySelectorAll('[data-redostep]').forEach((b) => b.addEventListener('click', () => redoFlowStep(f, +b.dataset.redostep)));
   }
+
+  // ---------- Documente: biblioteca companiei, citită de agenți ----------
+  const docById = (id) => S.docs.find((d) => d.id === id);
+  function docsFor(agent) {
+    return S.docs.filter((d) => d.access === 'all' || (Array.isArray(d.access) && (d.access.includes(agent.dept) || agent.isDirector || agent.isHR)));
+  }
+  function docsBlock(agent) {
+    const list = docsFor(agent).filter((d) => d.content.trim());
+    if (!list.length) return '';
+    let budget = 14000, out = [];
+    for (const d of list) {
+      if (budget <= 0) break;
+      const body = d.content.slice(0, Math.min(4000, budget));
+      budget -= body.length;
+      out.push(`## ${d.folder ? d.folder + ' / ' : ''}${d.title}\n${body}`);
+    }
+    return '# Documentele companiei (folosește-le ca sursă de adevăr)\n' + out.join('\n\n');
+  }
+  function saveToDocs(title, content, folder) {
+    const d = { id: 'doc' + uid(), title, folder: folder || 'Lucrări aprobate', access: 'all', content, updated: Date.now() };
+    S.docs.unshift(d);
+    log(`Document nou: „${title}"`);
+    save(); toast('Salvat în Documente');
+    return d;
+  }
+  const accessLabel = (d) => d.access === 'all' ? 'Toți angajații' : d.access.map(deptName).join(', ') || 'Nimeni';
+
+  function vDocs() {
+    $title.textContent = 'Documente';
+    const folders = [...new Set(S.docs.map((d) => d.folder || 'Fără dosar'))];
+    $view.innerHTML = `
+      <section class="card info">📁 Agenții citesc documentele la care au acces: prețuri, ghidul de brand, șabloane, reguli. Ține-le la zi și vor răspunde corect.</section>
+      <button class="btn primary block" id="newDoc">+ Document nou</button>
+      ${folders.map((fo) => `<section><h3 class="sec">📂 ${esc(fo)}</h3>
+        ${S.docs.filter((d) => (d.folder || 'Fără dosar') === fo).map((d) => `<button class="doc-row" data-doc="${d.id}">
+          <span class="doc-ic">📄</span><span class="txt"><b>${esc(d.title)}</b><small>${esc(accessLabel(d))} · ${d.content.trim() ? d.content.length + ' caractere' : '<i class="tag warn">gol</i>'} · ${fmtTime(d.updated)}</small></span></button>`).join('')}
+      </section>`).join('') || '<p class="muted">Niciun document.</p>'}`;
+    document.getElementById('newDoc').addEventListener('click', () => go('documente', 'doc', 'new'));
+    $view.querySelectorAll('[data-doc]').forEach((b) => b.addEventListener('click', () => go('documente', 'doc', b.dataset.doc)));
+  }
+
+  function vDoc(id) {
+    const isNew = id === 'new';
+    const d = isNew ? { id: '', title: '', folder: 'Companie', access: 'all', content: '' } : docById(id);
+    if (!d) { go('documente'); return; }
+    $title.textContent = isNew ? 'Document nou' : d.title;
+    const all = d.access === 'all';
+    $view.innerHTML = `
+      <form class="card form" id="docForm">
+        <label>Titlu<input name="title" required value="${esc(d.title)}" placeholder="Ex.: Prețuri 2027"></label>
+        <label>Dosar<input name="folder" list="folders" value="${esc(d.folder)}"><datalist id="folders">${[...new Set(S.docs.map((x) => x.folder))].map((f) => `<option value="${esc(f)}">`).join('')}</datalist></label>
+        <h3 class="sec">Cine îl citește</h3>
+        <label class="check"><input type="checkbox" name="all" ${all ? 'checked' : ''}> Toți angajații</label>
+        <div class="chips" id="deptChips" ${all ? 'hidden' : ''}>${S.departments.map((x) => `<label class="chip ${!all && d.access.includes(x.id) ? 'on' : ''}"><input type="checkbox" name="dept" value="${x.id}" ${!all && d.access.includes(x.id) ? 'checked' : ''} hidden>${esc(x.name)}</label>`).join('')}</div>
+        <label>Conținut<textarea name="content" rows="14" placeholder="Scrie aici: prețuri, reguli, șabloane…">${esc(d.content)}</textarea></label>
+        <div class="row wrap">
+          <button class="btn primary" type="submit">Salvează</button>
+          ${isNew ? '' : '<button class="btn ghost" type="button" id="copyDoc">Copiază</button><button class="btn ghost danger" type="button" id="delDoc">Șterge</button>'}
+        </div>
+      </form>`;
+    const form = document.getElementById('docForm');
+    form.all.addEventListener('change', () => { document.getElementById('deptChips').hidden = form.all.checked; });
+    $view.querySelectorAll('#deptChips input').forEach((c) => c.addEventListener('change', () => c.parentElement.classList.toggle('on', c.checked)));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const data = {
+        title: form.title.value.trim(), folder: form.folder.value.trim() || 'Companie', content: form.content.value,
+        access: form.all.checked ? 'all' : [...form.querySelectorAll('input[name=dept]:checked')].map((c) => c.value), updated: Date.now()
+      };
+      if (isNew) { S.docs.unshift(Object.assign({ id: 'doc' + uid() }, data)); log(`Document nou: „${data.title}"`); }
+      else Object.assign(d, data);
+      save(); toast('Document salvat'); go('documente');
+    });
+    const cp = document.getElementById('copyDoc'); if (cp) cp.addEventListener('click', () => copy(d.content));
+    const del = document.getElementById('delDoc');
+    if (del) del.addEventListener('click', () => { if (confirm('Ștergi documentul?')) { S.docs = S.docs.filter((x) => x.id !== d.id); save(); go('documente'); } });
+  }
+
+  // ---------- Sediul un.print: birou virtual în pixel art ----------
+  const PALETTE = {
+    hair: ['#2b1d14', '#6b3e1f', '#c98b3b', '#f2d16b', '#1d1d2b', '#9b2d2d', '#e8e8f0', '#4a2b6b'],
+    skin: ['#f5cfa8', '#e0ac7e', '#b87a4b', '#8a5532'],
+    shirt: ['#ff2bd6', '#22d3ee', '#8b5cf6', '#22e07a', '#ff9d2e', '#ffd400', '#ff5577', '#3b82f6']
+  };
+  function hashStr(s) { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+  // Personaj pixel 8×11, culori stabile pentru fiecare agent.
+  function sprite(agent) {
+    const h = hashStr(agent.id + agent.name);
+    const hair = PALETTE.hair[h % 8], skin = PALETTE.skin[(h >> 3) % 4], shirt = PALETTE.shirt[(h >> 5) % 8];
+    const map = [
+      '..HHHH..',
+      '.HHHHHH.',
+      '.HSSSSH.',
+      '.SESSES.',
+      '.SSSSSS.',
+      '..SMMS..',
+      '.TTTTTT.',
+      'TTTTTTTT',
+      'S.TTTT.S',
+      '..PPPP..',
+      '..P..P..'
+    ];
+    const col = { H: hair, S: skin, E: '#1b1430', M: '#c2475b', T: shirt, P: '#2d2a4a' };
+    let r = '';
+    map.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) r += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${col[ch]}"/>`; }));
+    return `<svg class="px" viewBox="0 0 8 11" shape-rendering="crispEdges" aria-hidden="true">${r}</svg>`;
+  }
+
+  function agentState(a) {
+    const flowStep = S.flows.some((f) => runningFlows.has(f.id) && f.steps.some((s) => s.agentId === a.id && s.status === 'doing'));
+    const busyTask = S.tasks.some((t) => t.agentId === a.id && running.has(t.id));
+    if (flowStep || busyTask) return { cls: 'work', text: 'Se gândește' };
+    if (S.tasks.some((t) => t.agentId === a.id && t.status === 'review')) return { cls: 'wait', text: 'Așteaptă OK' };
+    const recent = Math.max(0, ...S.flows.flatMap((f) => f.steps.filter((s) => s.agentId === a.id && s.ts).map((s) => s.ts)),
+      ...S.tasks.filter((t) => t.agentId === a.id && t.status !== 'todo').map((t) => t.updated));
+    if (Date.now() - recent < 90000) return { cls: 'done', text: 'Gata ✓' };
+    if (S.tasks.some((t) => t.agentId === a.id && t.status === 'todo')) return { cls: 'todo', text: 'Are de lucru' };
+    return { cls: 'idle', text: 'Liber' };
+  }
+
+  function deskHTML(a) {
+    const st = agentState(a);
+    return `<button class="desk st-${st.cls}" data-desk="${a.id}" title="${esc(a.name)}">
+      <span class="bubble">${st.cls === 'work' ? `${st.text}<i class="dots"><b>.</b><b>.</b><b>.</b></i>` : esc(st.text)}</span>
+      <span class="char">${sprite(a)}</span>
+      <span class="table"><i class="screen"></i><i class="mug">${esc(a.emoji || '☕')}</i></span>
+      <span class="nameplate">${esc(a.name)}${a.probation ? ' · probă' : ''}</span>
+    </button>`;
+  }
+
+  const seenHandoffs = new Set();
+  function vSediu() {
+    $title.textContent = 'Sediul un.print';
+    const lead = S.agents.filter((a) => a.isDirector || a.isHR);
+    const rooms = S.departments.filter((d) => d.id !== 'conducere')
+      .map((d) => ({ d, list: S.agents.filter((a) => a.dept === d.id && !a.isDirector && !a.isHR) }))
+      .filter((r) => r.list.length);
+    const working = S.agents.filter((a) => agentState(a).cls === 'work').length;
+    const feed = S.flows.flatMap((f) => f.messages.map((m) => Object.assign({ flow: f.title }, m))).sort((x, y) => y.ts - x.ts).slice(0, 4);
+    $view.innerHTML = `
+      <section class="office-bar">
+        <span class="live ${working ? '' : 'off'}"><i></i>${working ? `${working} lucrează acum` : 'Toți sunt liberi'}</span>
+        <span class="muted small">${S.agents.length} angajați · ${rooms.length + 1} camere</span>
+        <button class="btn small" id="toDocs">📁 Documente</button>
+      </section>
+      <div class="office" id="office">
+        <section class="room lead">
+          <div class="plaque">👑 Conducere</div>
+          <div class="decor"><span class="shelf"></span><span class="board"></span></div>
+          <div class="desks">${lead.map(deskHTML).join('')}
+            <div class="reception"><img src="img/mascota.jpg" alt="Mascota un.print la recepție"><small>Recepție</small></div>
+          </div>
+        </section>
+        ${rooms.map((r) => `<section class="room">
+          <div class="plaque">${esc(r.d.name)}</div>
+          <div class="decor"><span class="plant">🪴</span><span class="win"></span></div>
+          <div class="desks">${r.list.map(deskHTML).join('')}</div>
+        </section>`).join('')}
+        <section class="room lounge">
+          <div class="plaque">☕ Bucătărie</div>
+          <div class="decor"><span>🫖 🪴</span><span>🖨️</span></div>
+          <p class="muted small center">Aici se odihnesc agenții liberi între sarcini.</p>
+        </section>
+        <div class="fx" id="fx"></div>
+      </div>
+      <section class="card">
+        <h3 class="sec">Ultimele predări</h3>
+        ${feed.length ? feed.map((m) => `<div class="cmsg ${m.from === 'patron' ? 'boss' : ''}"><div class="cmeta"><span>${esc(emojiOf(m.from))} ${esc(nameOf(m.from))} → ${m.to === 'echipa' ? 'Echipa' : esc(nameOf(m.to))}</span><time>${new Date(m.ts).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' })}</time></div><div class="cbubble">${esc(m.text)}</div></div>`).join('')
+          : '<p class="muted small">Pornește un flux și o să vezi cum își trimit lucrul de la un birou la altul.</p>'}
+        <div class="row"><button class="btn small" id="toFlows">⇄ Fluxuri</button></div>
+      </section>`;
+    $view.querySelectorAll('[data-desk]').forEach((b) => b.addEventListener('click', () => go('echipa', 'chat', b.dataset.desk)));
+    document.getElementById('toDocs').addEventListener('click', () => go('documente'));
+    document.getElementById('toFlows').addEventListener('click', () => go('fluxuri'));
+    // Plic care zboară de la un birou la altul pentru predările noi.
+    const fresh = S.flows.flatMap((f) => f.messages.map((m, i) => Object.assign({ key: f.id + ':' + i }, m)))
+      .filter((m) => !seenHandoffs.has(m.key) && Date.now() - m.ts < 20000 && m.from !== 'patron' && m.to !== 'patron' && m.to !== 'echipa');
+    S.flows.forEach((f) => f.messages.forEach((m, i) => seenHandoffs.add(f.id + ':' + i)));
+    fresh.forEach((m, k) => setTimeout(() => flyEnvelope(m.from, m.to), 150 + k * 900));
+  }
+
+  function flyEnvelope(fromId, toId) {
+    const office = document.getElementById('office');
+    if (!office) return;
+    const a = office.querySelector(`[data-desk="${fromId}"]`), b = office.querySelector(`[data-desk="${toId}"]`);
+    if (!a || !b) return;
+    const o = office.getBoundingClientRect(), ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const env = document.createElement('div');
+    env.className = 'envelope';
+    env.textContent = '✉️';
+    env.style.left = (ra.left - o.left + ra.width / 2 - 12) + 'px';
+    env.style.top = (ra.top - o.top + 10) + 'px';
+    document.getElementById('fx').appendChild(env);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      env.style.transform = `translate(${rb.left - ra.left}px, ${rb.top - ra.top}px)`;
+    }));
+    setTimeout(() => { b.classList.add('got'); env.remove(); setTimeout(() => b.classList.remove('got'), 900); }, 1300);
+  }
+
+  // Cât timp e deschis sediul, reîmprospătăm stările „Gata ✓" care expiră.
+  setInterval(() => { if (route.tab === 'sediu' && !route.sub && !document.hidden) rerender(); }, 15000);
 
   // ---------- Pornire ----------
   // Sarcinile rămase „În lucru" după o închidere a aplicației revin la „De făcut".

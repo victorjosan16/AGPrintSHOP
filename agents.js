@@ -174,3 +174,48 @@ Folosești doar cifrele din memoria companiei sau primite în mesaj; arăți cal
 
 // HR stă la Conducere, imediat după Director.
 window.DEFAULT_AGENTS.splice(1, 0, window.HR_AGENT);
+
+// Documentele de start ale companiei. Agenții le citesc (access: 'all' sau listă de departamente).
+// Completează-le din aplicație: Documente → document → Salvează.
+window.DEFAULT_DOCS = [
+  {
+    id: 'doc-preturi', title: 'Lista de prețuri', folder: 'Vânzări', access: 'all',
+    content: `Completează prețurile reale. Agenții nu inventează prețuri care nu sunt aici.
+
+Produs | Metodă | Preț/buc (MDL) | De la cantitatea
+Cană albă 330 ml | sublimare | ... | 1
+Tricou bumbac | ... | ... | 1
+Hanorac | ... | ... | 1
+
+Reduceri de cantitate: ...
+Cost grafică / machetă: ...
+Termen obișnuit: ... zile lucrătoare
+Urgență (+%): ...`
+  },
+  {
+    id: 'doc-brand', title: 'Ghid de brand un.print', folder: 'Marketing', access: 'all',
+    content: `Nume: un.print (cu punct, litere mici)
+Slogan: „O pată personalizată."
+Instagram: @unprint.md
+Mascotă: pata de cerneală multicoloră cu șapcă, mănuși și cană.
+Culori: magenta, cyan, galben, mov (culorile cernelii).
+Ton: prietenos, profesionist, scurt. Fără promisiuni pe care nu le putem ține.
+Hashtag-uri de bază: #unprint #personalizare #cadoupersonalizat #moldova`
+  },
+  {
+    id: 'doc-sabloane', title: 'Șabloane de mesaje către clienți', folder: 'Vânzări', access: ['vanzari', 'livrare', 'marketing'],
+    content: `Salut inițial: ...
+Cerere fișier: „Ne trimiteți, vă rog, logo-ul în PNG cu fundal transparent sau PDF vectorial, minim 300 DPI."
+Confirmare comandă: ...
+Comanda e gata: ...
+Ridicare / livrare: ...`
+  },
+  {
+    id: 'doc-productie', title: 'Reguli de producție și fișiere', folder: 'Producție', access: ['design', 'productie', 'livrare'],
+    content: `Fișiere acceptate: PNG transparent, PDF vectorial, AI, SVG. Minim 300 DPI la mărimea reală.
+Zona maximă de imprimare: ... (completează pe produs)
+Culori: lucrăm în ...; nuanțele fluo/metalice nu se pot reproduce exact.
+Materiale în stoc: ...
+Furnizori blank-uri: ...`
+  }
+];
